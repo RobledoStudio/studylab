@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-title" content="STUDY LAB offline">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="theme-color" content="#3b6fd8">
+<title>STUDY LAB</title>
+<style>
+:root{--bg:#f5f6f8;--card:#fff;--tx:#1b1e24;--mu:#5d6573;--bd:#dde1e7;--ac:#3b6fd8;--ok:#1f8a4c;--okb:#e5f5ec;--ko:#c63a3a;--kob:#fbe9e9;--wa:#9a6a00;--wab:#fff4d6}
+@media (prefers-color-scheme:dark){:root{--bg:#121418;--card:#1c1f25;--tx:#e8eaee;--mu:#9aa2b0;--bd:#2d323b;--ac:#6f9bff;--ok:#4cc683;--okb:#16301f;--ko:#ff7a7a;--kob:#3a1c1c;--wa:#f0c04a;--wab:#352b10}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--tx);font:17px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+header{display:flex;align-items:center;gap:10px;padding:12px 18px;background:var(--card);border-bottom:1px solid var(--bd);position:sticky;top:0;z-index:5}
+header b{font-size:1.05rem}header .sp{flex:1}
+main{max-width:860px;margin:0 auto;padding:18px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px 18px;margin-bottom:14px}
+h1{font-size:1.4rem;margin:.2em 0 .6em}h2{font-size:1.15rem;margin:.2em 0 .5em}
+.mu{color:var(--mu)}.xs{font-size:.8rem}.sm{font-size:.9rem}
+button{font:inherit;border-radius:10px;border:1px solid var(--bd);background:var(--card);color:var(--tx);padding:10px 16px;cursor:pointer;min-height:44px}
+button.pri{background:var(--ac);border-color:var(--ac);color:#fff;font-weight:600}
+button:disabled{opacity:.45}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.subj{display:flex;align-items:center;gap:14px;cursor:pointer}
+.dot{width:14px;height:14px;border-radius:50%;flex:none}
+.bar{height:8px;background:var(--bd);border-radius:5px;overflow:hidden}.bar>i{display:block;height:100%;background:var(--ac)}
+label.chk{display:flex;align-items:center;gap:12px;padding:10px 4px;border-bottom:1px solid var(--bd);cursor:pointer}
+label.chk:last-child{border-bottom:0}label.chk input{width:22px;height:22px;flex:none}
+label.chk .t{flex:1}
+.seg{display:flex;flex-wrap:wrap;gap:8px}.seg button.on{background:var(--ac);border-color:var(--ac);color:#fff}
+.stem{font-size:1.12rem;font-weight:500;white-space:pre-wrap;margin:6px 0 14px}
+.qimg{max-width:100%;border-radius:8px;border:1px solid var(--bd);margin-bottom:12px;background:#fff}
+.opt{display:block;width:100%;text-align:left;margin:0 0 10px;padding:13px 15px;border-radius:12px;white-space:pre-wrap}
+.opt .L{font-weight:700;margin-right:8px}
+.opt.ok{background:var(--okb);border-color:var(--ok)}.opt.ko{background:var(--kob);border-color:var(--ko)}
+.opt .why{display:block;font-size:.88rem;color:var(--mu);margin-top:6px}
+.exp{background:var(--wab);border-radius:12px;padding:12px 15px;white-space:pre-wrap}
+.src{font-size:.82rem;color:var(--mu);margin-top:8px}
+.big{font-size:2.2rem;font-weight:700}
+.pill{display:inline-block;font-size:.78rem;padding:2px 9px;border-radius:20px;border:1px solid var(--bd);color:var(--mu)}
+.res{display:flex;gap:10px}.res>div{flex:1;text-align:center}
+.okc{color:var(--ok)}.koc{color:var(--ko)}
+.warn{background:var(--wab);color:var(--tx);border-radius:12px;padding:10px 14px;font-size:.9rem;margin-bottom:14px}
+.bottom{position:sticky;bottom:0;background:linear-gradient(transparent,var(--bg) 30%);padding:18px 0 6px}
+</style>
+</head>
+<body>
+<header><b>STUDY LAB</b><span class="sp"></span><span id="net" class="xs mu"></span><button id="home" style="min-height:36px;padding:6px 12px">Inicio</button></header>
+<main id="app"></main>
+<script>
+"use strict";
+let DATA = null;
+const KEY = "studylab-offline-v1";
+const L = "ABCDEFGH";
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let QBY = {};
+let st = load();
+function load() { try { return Object.assign({ resp: [], last: {}, run: null, exported: 0 }, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) { return { resp: [], last: {}, run: null, exported: 0 }; } }
+function save() { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { alertBox("No se ha podido guardar el progreso en el iPad (" + e.message + ")."); } }
+function alertBox(m) { const d = document.createElement("div"); d.className = "warn"; d.textContent = m; $("#app").prepend(d); }
+function shuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function stats(qs) { let ok = 0, ko = 0, seen = 0; for (const q of qs) { const l = st.last[q.id]; if (l) { seen++; l.ok ? ok++ : ko++; } } return { n: qs.length, seen, ok, ko }; }
+function net() { $("#net").textContent = navigator.onLine ? "con conexión" : "sin conexión"; }
+addEventListener("online", net); addEventListener("offline", net); net();
+$("#home").onclick = () => { if (!DATA) return; if (st.run && !st.run.done && !confirm("¿Salir del test? Lo que ya has respondido queda guardado.")) return; st.run = null; save(); home(); };
+
+function home() {
+  scrollTo(0, 0);
+  const pend = st.resp.length - st.exported;
+  $("#app").innerHTML = `
+  
+  <h1>¿Qué quieres estudiar?</h1>
+  ${DATA.subjects.map(s => { const qs = DATA.questions.filter(q => q.s === s.id); if (!qs.length) return ""; const k = stats(qs);
+    return `<div class="card subj" data-s="${esc(s.id)}"><span class="dot" style="background:${esc(s.color)}"></span><div style="flex:1">
+      <div><b>${esc(s.name)}</b></div><div class="xs mu">${k.n} preguntas · has hecho ${k.seen}${k.seen ? ` · aciertas ${Math.round(100 * k.ok / k.seen)} %` : ""}</div>
+      <div class="bar mt" style="margin-top:6px"><i style="width:${100 * k.seen / k.n}%"></i></div></div><span class="mu">›</span></div>`; }).join("")}
+  <div class="card"><h2>Resultados para pasar a STUDY LAB</h2>
+    <p class="sm mu">Llevas ${st.resp.length} respuestas en el iPad${pend ? `, ${pend} sin exportar` : ""}. Pulsa «Exportar» y guarda el archivo (o mándatelo) para pasarlo a STUDY LAB en el ordenador.</p>
+    <div class="row"><button id="exp" ${st.resp.length ? "" : "disabled"}>Exportar resultados</button><button id="copy" ${st.resp.length ? "" : "disabled"}>Copiar resultados</button></div></div>
+  <p class="xs mu">Banco exportado el ${esc(DATA.built)}: solo preguntas validadas de lo que entra este curso.</p>`;
+  document.querySelectorAll(".subj").forEach(e => e.onclick = () => setup(e.dataset.s));
+  $("#exp").onclick = exportFile; $("#copy").onclick = copyRes;
+}
+
+function setup(sid) {
+  scrollTo(0, 0);
+  const s = DATA.subjects.find(x => x.id === sid);
+  const tps = DATA.topics.filter(t => t.subject_id === sid);
+  const cfg = st.cfg && st.cfg[sid] || { topics: tps.map(t => t.id), mode: "nuevas", n: 20 };
+  $("#app").innerHTML = `<h1>${esc(s.name)}</h1>
+  <div class="card"><div class="row" style="justify-content:space-between"><h2>Temas</h2><button id="all" style="min-height:36px;padding:6px 12px">Todos / ninguno</button></div>
+  ${tps.map(t => { const qs = DATA.questions.filter(q => q.t === t.id); const k = stats(qs);
+    return `<label class="chk"><input type="checkbox" value="${esc(t.id)}" ${cfg.topics.includes(t.id) ? "checked" : ""}><span class="t">${esc(t.title)}<br><span class="xs mu">${k.n} preguntas · hechas ${k.seen}${k.seen ? ` · ${k.ko} falladas la última vez` : ""}</span></span></label>`; }).join("")}</div>
+  <div class="card"><h2>Qué preguntas</h2><div class="seg" id="mode">
+    <button data-v="nuevas">Primero las que no he hecho</button><button data-v="azar">Al azar</button><button data-v="falladas">Solo las que fallé</button></div>
+  <h2 style="margin-top:14px">Cuántas</h2><div class="seg" id="num"><button data-v="10">10</button><button data-v="20">20</button><button data-v="40">40</button><button data-v="0">Todas</button></div>
+  <p class="xs mu" style="margin-top:12px">Se corrige como en el examen: cada fallo resta ¼ de acierto; en blanco no resta.</p></div>
+  <div class="bottom"><button class="pri" id="go" style="width:100%">Empezar</button></div>`;
+  const pick = (id, v) => document.querySelectorAll(`#${id} button`).forEach(b => b.classList.toggle("on", b.dataset.v === String(v)));
+  pick("mode", cfg.mode); pick("num", cfg.n);
+  document.querySelectorAll("#mode button").forEach(b => b.onclick = () => { cfg.mode = b.dataset.v; pick("mode", cfg.mode); });
+  document.querySelectorAll("#num button").forEach(b => b.onclick = () => { cfg.n = +b.dataset.v; pick("num", cfg.n); });
+  $("#all").onclick = () => { const cs = [...document.querySelectorAll(".chk input")]; const on = !cs.every(c => c.checked); cs.forEach(c => c.checked = on); };
+  $("#go").onclick = () => {
+    cfg.topics = [...document.querySelectorAll(".chk input")].filter(c => c.checked).map(c => c.value);
+    if (!cfg.topics.length) return alertBox("Marca al menos un tema.");
+    st.cfg = Object.assign(st.cfg || {}, { [sid]: cfg });
+    let pool = DATA.questions.filter(q => q.s === sid && cfg.topics.includes(q.t));
+    if (cfg.mode === "falladas") pool = pool.filter(q => st.last[q.id] && !st.last[q.id].ok);
+    if (!pool.length) return alertBox(cfg.mode === "falladas" ? "No tienes preguntas falladas en esos temas. ¡Bien!" : "No hay preguntas en esos temas.");
+    pool = shuffle(pool);
+    if (cfg.mode === "nuevas") pool.sort((a, b) => (st.last[a.id] ? (st.last[a.id].ok ? 2 : 1) : 0) - (st.last[b.id] ? (st.last[b.id].ok ? 2 : 1) : 0));
+    const n = cfg.n ? Math.min(cfg.n, pool.length) : pool.length;
+    st.run = { sid, items: pool.slice(0, n).map(q => ({ id: q.id, order: q.fx ? q.o.map((_, i) => i) : shuffle(q.o.map((_, i) => i)), ans: undefined })), i: 0, done: false };
+    save(); question();
+  };
+}
+
+function question() {
+  scrollTo(0, 0);
+  const r = st.run, it = r.items[r.i], q = QBY[it.id];
+  if (!q) { r.i++; return r.i < r.items.length ? question() : finish(); }
+  const answered = it.ans !== undefined;
+  const tp = DATA.topics.find(t => t.id === q.t);
+  $("#app").innerHTML = `<div class="row xs mu" style="justify-content:space-between"><span>Pregunta ${r.i + 1} de ${r.items.length}</span><span>${esc(tp ? tp.title : "")}</span></div>
+  <div class="bar" style="margin:6px 0 14px"><i style="width:${100 * r.i / r.items.length}%"></i></div>
+  <div class="card">${q.ref ? `<span class="pill">${esc(q.ref)}</span>` : ""}
+    <div class="stem">${esc(q.stem)}</div>
+    ${q.img && DATA.images[q.img] ? `<img class="qimg" src="${DATA.images[q.img]}" alt="Figura de la pregunta">` : ""}
+    ${it.order.map((p, k) => { const o = q.o[p]; let c = ""; if (answered) { if (o.ok) c = "ok"; else if (it.ans === p) c = "ko"; }
+      return `<button class="opt ${c}" data-p="${p}" ${answered ? "disabled style='opacity:1'" : ""}><span class="L">${L[k]})</span>${esc(o.text)}${answered && (o.ok || it.ans === p) && o.why ? `<span class="why">${esc(o.why)}</span>` : ""}</button>`; }).join("")}
+    ${answered ? `<div class="sm" style="margin:4px 0 10px">${it.ans === null ? "La has dejado en blanco." : q.o[it.ans].ok ? `<b class="okc">✔ Correcta</b>` : `<b class="koc">✘ Incorrecta</b>`}</div>
+      <div class="exp">${esc(q.exp)}</div>${q.src.length ? `<div class="src">Fuente: ${q.src.map(esc).join(" · ")}</div>` : ""}` : ""}
+  </div>
+  <div class="bottom row">${answered ? `<button class="pri" id="next" style="flex:1">${r.i + 1 < r.items.length ? "Siguiente" : "Ver resultado"}</button>` : `<button id="blank" style="flex:1">Dejar en blanco</button>`}</div>`;
+  if (!answered) {
+    document.querySelectorAll(".opt").forEach(b => b.onclick = () => answer(+b.dataset.p));
+    $("#blank").onclick = () => answer(null);
+  } else $("#next").onclick = () => { r.i++; save(); r.i < r.items.length ? question() : finish(); };
+}
+
+function answer(p) {
+  const r = st.run, it = r.items[r.i], q = QBY[it.id];
+  it.ans = p;
+  const ok = p === null ? null : q.o[p].ok;
+  st.resp.push({ q: q.id, v: q.v, opt: p, ok, ts: new Date().toISOString() });
+  if (p !== null) st.last[q.id] = { ok, ts: Date.now() };
+  save(); question();
+}
+
+function finish() {
+  scrollTo(0, 0);
+  const r = st.run; r.done = true; save();
+  let A = 0, F = 0, B = 0;
+  for (const it of r.items) { if (it.ans === null || it.ans === undefined) B++; else QBY[it.id].o[it.ans].ok ? A++ : F++; }
+  const N = r.items.length, nota = Math.max(0, (A - F / 4) / N * 10);
+  const wrong = r.items.filter(it => it.ans !== null && it.ans !== undefined && !QBY[it.id].o[it.ans].ok);
+  $("#app").innerHTML = `<h1>Resultado</h1>
+  <div class="card res"><div><div class="big okc">${A}</div><div class="xs mu">aciertos</div></div><div><div class="big koc">${F}</div><div class="xs mu">fallos</div></div><div><div class="big">${B}</div><div class="xs mu">en blanco</div></div><div><div class="big">${nota.toFixed(1).replace(".", ",")}</div><div class="xs mu">nota sobre 10</div></div></div>
+  <p class="xs mu">Nota = (aciertos − fallos / 4) / preguntas · 10 = (${A} − ${F} / 4) / ${N} · 10.</p>
+  ${wrong.length ? `<div class="card"><h2>Las que has fallado</h2>${wrong.map(it => { const q = QBY[it.id], c = q.o.find(o => o.ok);
+    return `<div style="padding:10px 0;border-bottom:1px solid var(--bd)"><div class="sm"><b>${esc(q.stem)}</b></div><div class="sm koc">Tu respuesta: ${esc(q.o[it.ans].text)}</div><div class="sm okc">Correcta: ${esc(c.text)}</div><div class="xs mu" style="white-space:pre-wrap;margin-top:4px">${esc(q.exp)}</div></div>`; }).join("")}</div>` : ""}
+  <div class="bottom row"><button class="pri" id="again" style="flex:1">Otro test</button><button id="h2">Inicio</button></div>`;
+  $("#again").onclick = () => { const s = r.sid; st.run = null; save(); setup(s); };
+  $("#h2").onclick = () => { st.run = null; save(); home(); };
+}
+
+function payload() { return JSON.stringify({ app: "studylab-offline", version: 1, bank_built: DATA.built, exported_at: new Date().toISOString(), responses: st.resp }, null, 1); }
+async function exportFile() {
+  const name = "studylab-ipad-" + new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-") + ".json";
+  const file = new File([payload()], name, { type: "application/json" });
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: "Resultados STUDY LAB" }); }
+    else { const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = name; document.body.appendChild(a); a.click(); a.remove(); }
+    st.exported = st.resp.length; save(); setTimeout(home, 300);
+  } catch (e) { if (e.name !== "AbortError") alertBox("No se ha podido exportar: " + e.message); }
+}
+async function copyRes() {
+  try { await navigator.clipboard.writeText(payload()); st.exported = st.resp.length; save(); home(); alertBox("Copiado. Pégalo en una nota o en un correo para pasarlo al ordenador."); }
+  catch (e) { alertBox("No se ha podido copiar: " + e.message); }
+}
+
+
+const PWKEY = "studylab-clave";
+async function decrypt(pw) {
+  const buf = new Uint8Array(await (await fetch("data.bin")).arrayBuffer());
+  if (String.fromCharCode(buf[0], buf[1], buf[2]) !== "SL1") throw new Error("El archivo de preguntas está dañado.");
+  const salt = buf.slice(3, 19), iv = buf.slice(19, 35), ct = buf.slice(35, buf.length - 32), tag = buf.slice(buf.length - 32), body = buf.slice(3, buf.length - 32);
+  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(pw), "PBKDF2", false, ["deriveBits"]);
+  const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: "PBKDF2", salt, iterations: 310000, hash: "SHA-256" }, base, 512));
+  const hk = await crypto.subtle.importKey("raw", bits.slice(32), { name: "HMAC", hash: "SHA-256" }, false, ["verify"]);
+  if (!(await crypto.subtle.verify("HMAC", hk, tag, body))) throw new Error("Contraseña incorrecta.");
+  const ak = await crypto.subtle.importKey("raw", bits.slice(0, 32), { name: "AES-CBC" }, false, ["decrypt"]);
+  return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-CBC", iv }, ak, ct)));
+}
+async function unlockWith(pw, remember) {
+  DATA = await decrypt(pw);
+  QBY = Object.fromEntries(DATA.questions.map(q => [q.id, q]));
+  if (remember) localStorage.setItem(PWKEY, pw);
+  if (st.run && !st.run.done) question(); else home();
+}
+function lock(msg) {
+  $("#app").innerHTML = `<div class="card" style="max-width:460px;margin:40px auto"><h1>STUDY LAB</h1>
+    <p class="sm mu">Escribe la contraseña de tus preguntas. Solo hace falta la primera vez.</p>
+    ${msg ? `<div class="warn">${esc(msg)}</div>` : ""}
+    <input id="pw" type="password" autocomplete="current-password" style="width:100%;font:inherit;padding:12px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--tx)">
+    <label class="chk" style="border:0"><input type="checkbox" id="rem" checked><span class="t sm">Recordarla en este iPad</span></label>
+    <button class="pri" id="ok" style="width:100%">Entrar</button></div>`;
+  const go = async () => { const b = $("#ok"); b.disabled = true; b.textContent = "Abriendo…";
+    try { await unlockWith($("#pw").value.trim(), $("#rem").checked); } catch (e) { lock(e.message); } };
+  $("#ok").onclick = go; $("#pw").onkeydown = e => { if (e.key === "Enter") go(); };
+}
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(e => console.warn("sw", e));
+(async () => {
+  const saved = localStorage.getItem(PWKEY);
+  if (!saved) return lock("");
+  $("#app").innerHTML = `<p class="mu" style="text-align:center;margin-top:60px">Abriendo…</p>`;
+  try { await unlockWith(saved, true); } catch (e) { localStorage.removeItem(PWKEY); lock(e.message); }
+})();
+</script>
+</body>
+</html>
