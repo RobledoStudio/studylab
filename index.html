@@ -65,6 +65,11 @@ function load() { try { return Object.assign({ resp: [], last: {}, run: null, ex
 function save() { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { alertBox("No se ha podido guardar el progreso en el iPad (" + e.message + ")."); } }
 function alertBox(m) { const d = document.createElement("div"); d.className = "warn"; d.textContent = m; $("#app").prepend(d); }
 function shuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function penalty(sid) { const g = (DATA.grading || {})[sid]; return g ? g.penalty : 0.25; }
+function fmtPen(p) { return p === 0.25 ? "¼" : String(p).replace(".", ","); }
+function gradeText(sid) { const g = (DATA.grading || {})[sid] || { penalty: 0.25, verified: true };
+  if (!g.penalty) return "Los fallos no restan: aún no se sabe si en este examen restan" + (g.verified ? "." : " (criterio sin confirmar).");
+  return `Se corrige como en el examen: cada fallo resta ${fmtPen(g.penalty)} de acierto; en blanco no resta.`; }
 function stats(qs) { let ok = 0, ko = 0, seen = 0; for (const q of qs) { const l = st.last[q.id]; if (l) { seen++; l.ok ? ok++ : ko++; } } return { n: qs.length, seen, ok, ko }; }
 function net() { $("#net").textContent = navigator.onLine ? "con conexión" : "sin conexión"; }
 addEventListener("online", net); addEventListener("offline", net); net();
@@ -100,7 +105,7 @@ function setup(sid) {
   <div class="card"><h2>Qué preguntas</h2><div class="seg" id="mode">
     <button data-v="nuevas">Primero las que no he hecho</button><button data-v="azar">Al azar</button><button data-v="falladas">Solo las que fallé</button></div>
   <h2 style="margin-top:14px">Cuántas</h2><div class="seg" id="num"><button data-v="10">10</button><button data-v="20">20</button><button data-v="40">40</button><button data-v="0">Todas</button></div>
-  <p class="xs mu" style="margin-top:12px">Se corrige como en el examen: cada fallo resta ¼ de acierto; en blanco no resta.</p></div>
+  <p class="xs mu" style="margin-top:12px">${esc(gradeText(sid))}</p></div>
   <div class="bottom"><button class="pri" id="go" style="width:100%">Empezar</button></div>`;
   const pick = (id, v) => document.querySelectorAll(`#${id} button`).forEach(b => b.classList.toggle("on", b.dataset.v === String(v)));
   pick("mode", cfg.mode); pick("num", cfg.n);
@@ -159,11 +164,11 @@ function finish() {
   const r = st.run; r.done = true; save();
   let A = 0, F = 0, B = 0;
   for (const it of r.items) { if (it.ans === null || it.ans === undefined) B++; else QBY[it.id].o[it.ans].ok ? A++ : F++; }
-  const N = r.items.length, nota = Math.max(0, (A - F / 4) / N * 10);
+  const pen = penalty(r.sid), N = r.items.length, nota = Math.max(0, (A - F * pen) / N * 10);
   const wrong = r.items.filter(it => it.ans !== null && it.ans !== undefined && !QBY[it.id].o[it.ans].ok);
   $("#app").innerHTML = `<h1>Resultado</h1>
   <div class="card res"><div><div class="big okc">${A}</div><div class="xs mu">aciertos</div></div><div><div class="big koc">${F}</div><div class="xs mu">fallos</div></div><div><div class="big">${B}</div><div class="xs mu">en blanco</div></div><div><div class="big">${nota.toFixed(1).replace(".", ",")}</div><div class="xs mu">nota sobre 10</div></div></div>
-  <p class="xs mu">Nota = (aciertos − fallos / 4) / preguntas · 10 = (${A} − ${F} / 4) / ${N} · 10.</p>
+  <p class="xs mu">${pen ? `Nota = (aciertos − ${fmtPen(pen)} · fallos) / preguntas · 10 = (${A} − ${fmtPen(pen)} · ${F}) / ${N} · 10.` : `Nota = aciertos / preguntas · 10 = ${A} / ${N} · 10 (en esta asignatura los fallos no restan).`}</p>
   ${wrong.length ? `<div class="card"><h2>Las que has fallado</h2>${wrong.map(it => { const q = QBY[it.id], c = q.o.find(o => o.ok);
     return `<div style="padding:10px 0;border-bottom:1px solid var(--bd)"><div class="sm"><b>${esc(q.stem)}</b></div><div class="sm koc">Tu respuesta: ${esc(q.o[it.ans].text)}</div><div class="sm okc">Correcta: ${esc(c.text)}</div><div class="xs mu" style="white-space:pre-wrap;margin-top:4px">${esc(q.exp)}</div></div>`; }).join("")}</div>` : ""}
   <div class="bottom row"><button class="pri" id="again" style="flex:1">Otro test</button><button id="h2">Inicio</button></div>`;
